@@ -248,6 +248,10 @@ input:hover {
         @apply text-white;
     }
 
+    a {
+        @apply transition-colors duration-200 ease-in-out;
+    }
+
     h1 {
         @apply text-4xl font-bold;
     }
@@ -259,6 +263,18 @@ input:hover {
     h3 {
         @apply text-2xl font-medium;
     }
+}
+
+a {
+    transition:
+        color 200ms ease-in-out,
+        background-color 200ms ease-in-out,
+        text-decoration-color 200ms ease-in-out,
+        filter 200ms ease-in-out;
+}
+
+a:hover {
+    filter: brightness(0.85);
 }
 
 .tab-trigger {
