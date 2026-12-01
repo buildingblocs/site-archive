@@ -91,7 +91,7 @@ const formattedTitle = pageData.title
         <MainDirectory pages={childPages} grids={3} />
     ) : (
         pageData.content && (
-            <div class="max-w-6xl px-5 mx-auto flex flex-col mt-5 gap-y-5 [&_a]:text-slate-50 [&_a]:underline [&_a:hover]:text-slate-100">
+            <div class="max-w-6xl px-5 mx-auto flex flex-col mt-5 gap-y-5 [&_a]:text-slate-50 [&_a]:underline [&_a]:hover:text-slate-100">
                 <PortableText
                     value={pageData.content}
                     components={components}
