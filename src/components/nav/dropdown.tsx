@@ -15,11 +15,9 @@ import type { ReactNode } from "react";
 
 export default function NavDropdown({
     name,
-    link,
     children,
 }: {
     name: string;
-    link: string;
     children: ReactNode;
 }) {
     const [open, setOpen] = useState(false);

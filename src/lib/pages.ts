@@ -143,7 +143,7 @@ const toUrl = (page: SanityPage, pagePaths: Map<string, string>): string =>
 const byOrder = (a: SanityPage, b: SanityPage) =>
     (a.sidebarOrder ?? Infinity) - (b.sidebarOrder ?? Infinity) || 0;
 
-const getDirectChildren = (page: SanityPage, rawPages: SanityPage[]) =>
+export const getDirectChildren = (page: SanityPage, rawPages: SanityPage[]) =>
     rawPages.filter((child) => child.parent?._ref === page._id).sort(byOrder);
 
 export function getBreadcrumbsForPage(
