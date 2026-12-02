@@ -14,14 +14,14 @@ export interface SanityImage {
 export interface Step {
     _key: string;
     step: string;
-    image: SanityImage;
+    image?: SanityImage;
     hyperlink?: string;
 }
 
 export interface Method {
     _key: string;
     methodName: string;
-    steps: Step[];
+    steps?: Step[];
 }
 
 export interface Track {
@@ -34,7 +34,7 @@ export interface Track {
 export interface Day {
     _key: string;
     day: string;
-    tracks: Track[];
+    tracks?: Track[];
 }
 
 function StepsList({ steps }: { steps: Step[] }) {
@@ -42,11 +42,13 @@ function StepsList({ steps }: { steps: Step[] }) {
         <>
             {steps.map((step, sIdx) => (
                 <div key={step._key} className="mt-6 text-center">
-                    <img
-                        src={imageUrlFor(step.image, false)}
-                        alt={step.step}
-                        className="rounded-xl ring ring-white/50 mx-auto max-w-full"
-                    />
+                    {step.image?.asset && (
+                        <img
+                            src={imageUrlFor(step.image, false)}
+                            alt={step.step}
+                            className="rounded-xl ring ring-white/50 mx-auto max-w-full"
+                        />
+                    )}
                     <p className="mt-3 mx-10">
                         <span className="font-semibold">{sIdx + 1}.</span> {step.step}
                     </p>
@@ -90,7 +92,7 @@ export default function UniversalDirections({ data }: { data: Day[] }) {
                         className="flex-col gap-x-1">
                         <TabsList
                             className="tab-list">
-                            {day.tracks.map((track) => (
+                            {day.tracks?.map((track) => (
                                 <TabsTrigger key={track._key} value={track._key}
                                              className="tab-trigger">
                                     {track.track}
@@ -98,7 +100,7 @@ export default function UniversalDirections({ data }: { data: Day[] }) {
                             ))}
                         </TabsList>
 
-                        {day.tracks.map((track) => (
+                        {day.tracks?.map((track) => (
                             <TabsContent key={track._key} value={track._key}>
                                 {track.methods && track.methods.length > 0 ? (
                                     <Tabs className="flex-col">
@@ -117,7 +119,7 @@ export default function UniversalDirections({ data }: { data: Day[] }) {
 
                                         {track.methods.map((method) => (
                                             <TabsContent key={method._key} value={method._key}>
-                                                <StepsList steps={method.steps} />
+                                                <StepsList steps={method.steps ?? []} />
                                             </TabsContent>
                                         ))}
                                     </Tabs>

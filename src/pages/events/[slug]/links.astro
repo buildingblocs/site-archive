@@ -1,60 +1,36 @@
 ---
 import Layout from "src/layout.astro";
-import { sanityClient } from "sanity:client";
+import { getEventPaths, type EventPage } from "@/lib/events";
 import MainDirectory from "@/components/directory/main.astro";
 
-type EventLinksPage = {
-    name: string;
-    slug: { current: string };
-    links?: Array<{ _key: string; title?: string; url: string }>;
-};
-
 interface Props {
-    pageData: EventLinksPage;
+    pageData: EventPage;
 }
 
 export async function getStaticPaths() {
-    const pages = await sanityClient.fetch<EventLinksPage[]>(
-        `*[_type == 'event' && defined(slug.current)]{links, slug, name}`,
-    );
-
-    return pages.map((page) => {
-        const cleanSlug = page.slug.current.replace(/^\/|\/$/g, "");
-
-        return {
-            params: {
-                slug: cleanSlug,
-            },
-            props: {
-                pageData: page,
-            },
-        };
-    });
+    return getEventPaths();
 }
 
 const { pageData } = Astro.props;
 
-const hasLinks = pageData.links && pageData.links.length > 0;
+const links = (pageData.links ?? []).flatMap(({ url, ...link }) => {
+    // an entry saved without a URL has nowhere to go
+    if (!url) return [];
 
-const links = hasLinks
-    ? pageData.links!.map((link) => {
-          let host;
+    let host;
 
-          try {
-              host = new URL(link.url).hostname.replace(/^www\./, "");
-          } catch {
-              host = link.url.replace(/^\//, "");
-          }
+    try {
+        host = new URL(url).hostname.replace(/^www\./, "");
+    } catch {
+        host = url.replace(/^\//, "");
+    }
 
-          const isExternal = /^https?:\/\//.test(link.url);
+    const isExternal = /^https?:\/\//.test(url);
 
-          return {
-              ...link,
-              host,
-              isExternal,
-          };
-      })
-    : [];
+    return [{ ...link, url, host, isExternal }];
+});
+
+const hasLinks = links.length > 0;
 
 const breadcrumbs = [
     {

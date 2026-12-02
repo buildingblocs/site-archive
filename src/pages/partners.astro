@@ -8,14 +8,15 @@ import type { SanityImageSource } from "@sanity/image-url";
 type Sponsor = {
     _id: string;
     name: string;
-    logo: { asset: SanityImageSource };
+    logo?: { asset?: SanityImageSource };
     link: string;
     description: string;
 };
 
 type SponsorsQuery = {
-    currentSponsors: Array<{ tier?: string; sponsor: Sponsor }>;
-    allSponsors: Sponsor[];
+    // null when there is no latest event, or it has no sponsors yet
+    currentSponsors: Array<{ tier?: string; sponsor: Sponsor | null }> | null;
+    allSponsors: Array<Sponsor | null>;
 };
 
 const breadcrumbs = [
@@ -47,12 +48,12 @@ const query = `{
 
 const { currentSponsors, allSponsors } = await sanityClient.fetch<SponsorsQuery>(query);
 
-const currentIds = new Set(
-    currentSponsors.filter((s) => s.sponsor).map((s) => s.sponsor._id),
-);
+const current = (currentSponsors ?? []).flatMap((s) => (s.sponsor ? [s.sponsor] : []));
+
+const currentIds = new Set(current.map((s) => s._id));
 
 const uniqueSponsors = [
-    ...new Map(allSponsors.filter(Boolean).map((s) => [s._id, s])).values(),
+    ...new Map(allSponsors.flatMap((s) => (s ? [[s._id, s] as const] : []))).values(),
 ];
 
 const pastSponsors = uniqueSponsors.filter((s) => !currentIds.has(s._id));
@@ -67,9 +68,7 @@ const pastSponsors = uniqueSponsors.filter((s) => !currentIds.has(s._id));
     <div class="max-w-6xl mx-auto px-6">
         <div class="flex justify-center flex-wrap mx-5 gap-x-4 mb-4">
             {
-                currentSponsors
-                    .filter((s) => s.sponsor)
-                    .map(({ sponsor }) => (
+                current.map((sponsor) => (
                         <div class="bg-slate-900 max-w-xs w-full rounded-xl p-5 relative mt-5 border border-slate-700 flex flex-col">
                             <a
                                 class="absolute right-4 top-4"
@@ -79,12 +78,14 @@ const pastSponsors = uniqueSponsors.filter((s) => !currentIds.has(s._id));
                             >
                                 <ExternalLinkIcon className="w-5 h-5" />
                             </a>
-                            <SanityImage
-                                asset={sponsor.logo.asset}
-                                alt={`${sponsor.name}'s Logo'`}
-                                raw={true}
-                                className="h-15 w-full mx-auto object-contain"
-                            />
+                            {sponsor.logo?.asset && (
+                                <SanityImage
+                                    asset={sponsor.logo.asset}
+                                    alt={`${sponsor.name}'s Logo'`}
+                                    raw={true}
+                                    className="h-15 w-full mx-auto object-contain"
+                                />
+                            )}
                             <h2 class="mt-6 mb-2 text-2xl">{sponsor.name}</h2>
                             <p>{sponsor.description}</p>
                         </div>
@@ -107,12 +108,14 @@ const pastSponsors = uniqueSponsors.filter((s) => !currentIds.has(s._id));
                                 >
                                     <ExternalLinkIcon className="w-5 h-5" />
                                 </a>
-                                <SanityImage
-                                    asset={sponsor.logo.asset}
-                                    alt={`${sponsor.name}'s Logo'`}
-                                    raw={true}
-                                    className="h-15 w-full mx-auto object-contain"
-                                />
+                                {sponsor.logo?.asset && (
+                                    <SanityImage
+                                        asset={sponsor.logo.asset}
+                                        alt={`${sponsor.name}'s Logo'`}
+                                        raw={true}
+                                        className="h-15 w-full mx-auto object-contain"
+                                    />
+                                )}
                                 <h2 class="mt-6 mb-2 text-2xl">
                                     {sponsor.name}
                                 </h2>

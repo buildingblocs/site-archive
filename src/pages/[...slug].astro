@@ -4,10 +4,8 @@ import Embla from "../components/index/embla.astro";
 import MainDirectory from "@/components/directory/main.astro";
 import { PortableText } from "astro-portabletext";
 import ColumnLayout from "@/components/sanity/columnLayout.astro";
-import ContentImg from "@/components/sanity/contentImg.astro";
-import ImageCover from "@/components/sanity/imageCover.astro";
+import { sharedBlocks } from "@/components/sanity/blocks";
 import SanityImage from "@/components/sanity/Image.astro";
-import PartnersBlock from "@/components/sanity/partnersBlock.astro";
 import {
     fetchRawPages,
     computePagePathsAndHierarchy,
@@ -57,10 +55,8 @@ const { pageData, breadcrumbs, childPages } = Astro.props;
 
 const components = {
     type: {
+        ...sharedBlocks,
         columnLayout: ColumnLayout,
-        blockImage: ContentImg,
-        imageCover: ImageCover,
-        partnersBlock: PartnersBlock,
     },
 };
 
@@ -72,10 +68,10 @@ const formattedTitle = pageData.title
 <Layout title={pageData.title} desc={pageData.desc} breadcrumbs={breadcrumbs} showInfo={!pageData.useImageHero}>
     {pageData.useImageHero && pageData.imageHero && pageData.imageHero.length > 0 && (
         <Embla title={formattedTitle} desc={pageData.desc}>
-            {pageData.imageHero.map((slide: any) => (
+            {pageData.imageHero.filter((slide: any) => slide.asset).map((slide: any) => (
                 <div class="embla__slide flex min-h-[90vh] min-w-full opacity-50">
                     <SanityImage
-                        asset={slide.asset || slide}
+                        asset={slide.asset}
                         alt={pageData.title}
                         raw={false}
                         sizes="100vw"
@@ -91,7 +87,7 @@ const formattedTitle = pageData.title
         <MainDirectory pages={childPages} grids={3} />
     ) : (
         pageData.content && (
-            <div class="max-w-6xl px-5 mx-auto flex flex-col mt-5 gap-y-5 [&_a]:text-slate-50 [&_a]:underline">
+            <div class="rich-text max-w-6xl px-5 mx-auto flex flex-col mt-5 gap-y-5">
                 <PortableText
                     value={pageData.content}
                     components={components}

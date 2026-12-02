@@ -1,0 +1,101 @@
+import { sanityClient } from "sanity:client";
+import type { SanityImageSource } from "@sanity/image-url";
+import type { Event } from "@/sanity.types";
+import type { Day } from "@/components/eventpage/UniversalDirections";
+import { trimSlug } from "@/lib/utils";
+
+export const SPONSOR_TIERS = ["Gold", "Silver", "Bronze"] as const;
+
+export type EventSponsor = {
+    _key: string;
+    tier?: (typeof SPONSOR_TIERS)[number];
+    sponsor: {
+        name: string;
+        logo?: { asset?: SanityImageSource };
+    } | null;
+};
+
+// Editors can publish with most of these missing, hence the optional fields.
+export type EventPage = Omit<
+    Event,
+    | "name"
+    | "slug"
+    | "excerpts"
+    | "details"
+    | "sponsors"
+    | "faqs"
+    | "prospectus"
+    | "schedule"
+    | "links"
+    | "directions"
+> & {
+    name: string;
+    slug: { current: string };
+    excerpts?: { excerpt?: string };
+    details?: string[];
+    sponsors?: EventSponsor[];
+    faqs?: Array<{ _key: string; question: string; answer: string }>;
+    links?: Array<{ _key: string; title?: string; url?: string }>;
+    directions?: Day[];
+    prospectus?: Array<{
+        asset?: SanityImageSource;
+        dimensions?: {
+            width: number;
+            height: number;
+        };
+    }>;
+    schedule?: Array<{
+        _key: string;
+        track?: string;
+        days?: Array<{
+            _key: string;
+            day: string;
+            daySchedule?: Array<{
+                _key: string;
+                timing?: string;
+                title: string;
+                desc?: string;
+                author?: string;
+            }>;
+        }>;
+    }>;
+};
+
+// Every event that has a URL, with slug.current already trimmed.
+export async function getEvents(): Promise<EventPage[]> {
+    const events = await sanityClient.fetch<EventPage[]>(
+        `*[_type == "event" && defined(slug.current)]{
+            ...,
+            prospectus[]{
+                ...,
+                "dimensions": asset->metadata.dimensions{
+                    width,
+                    height
+                }
+            },
+            sponsors[]{
+                _key,
+                tier,
+                sponsor->{
+                    name,
+                    logo
+                }
+            }
+        }`,
+    );
+
+    return events.map((event) => ({
+        ...event,
+        slug: { ...event.slug, current: trimSlug(event.slug.current) },
+    }));
+}
+
+// Shared by every route under /events/[slug].
+export async function getEventPaths() {
+    const events = await getEvents();
+
+    return events.map((event) => ({
+        params: { slug: event.slug.current },
+        props: { pageData: event },
+    }));
+}

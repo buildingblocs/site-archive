@@ -11,13 +11,13 @@ interface ScheduleItem {
 interface DayItem {
     _key: string;
     day: string;
-    daySchedule: ScheduleItem[];
+    daySchedule?: ScheduleItem[];
 }
 
 interface TimelineTrack {
     _key: string;
     track?: string;
-    days: DayItem[];
+    days?: DayItem[];
 }
 
 type TimelineType = TimelineTrack[];
@@ -35,9 +35,9 @@ export default function Timeline({ timeline }: { timeline: TimelineType }) {
 
     const content = timeline.map((trackItem) => (
         <TabsContent value={trackItem._key} key={trackItem._key}>
-            <Tabs defaultValue={trackItem.days[0]?._key} className="flex-col">
+            <Tabs defaultValue={trackItem.days?.[0]?._key} className="flex-col">
                 <TabsList className="tab-list">
-                    {trackItem.days.map((dayItem) => (
+                    {trackItem.days?.map((dayItem) => (
                         <TabsTrigger
                             value={dayItem._key}
                             key={dayItem._key}
@@ -47,14 +47,14 @@ export default function Timeline({ timeline }: { timeline: TimelineType }) {
                         </TabsTrigger>
                     ))}
                 </TabsList>
-                {trackItem.days.map((dayItem) => (
+                {trackItem.days?.map((dayItem) => (
                     <TabsContent
                         value={dayItem._key}
                         key={dayItem._key}
                         className="mx-3"
                     >
                         <ol className="relative border-l border-slate-700">
-                            {dayItem.daySchedule.map((ev) => (
+                            {dayItem.daySchedule?.map((ev) => (
                                 <li key={ev._key} className="ml-4 mt-4">
                                     <div className="absolute w-2 h-2 rounded-full mt-1.5 -left-1 bg-[#ff9900]" />
                                     <time className="text-sm text-slate-400">

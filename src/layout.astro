@@ -9,15 +9,19 @@ import LoadingIndicator from "astro-loading-indicator/component";
 import { Font } from "astro:assets";
 import { sanityClient } from "sanity:client";
 import Gradient from "@/components/gradient.astro";
+import { trimSlug } from "@/lib/utils";
 
 const { title, showInfo, desc, breadcrumbs } = Astro.props;
 const nav = await sanityClient.fetch(
     `{
-  "event": *[_type == "event"]{name, excerpts, status, slug},
+  "event": *[_type == "event" && defined(slug.current)]{name, excerpts, status, slug},
   "about": *[_type == "about" && name != "About Us" && slug.current != "/" && defined(slug.current)]{name, slug},
   "siteInfo": *[_type == "siteInfo"][0]{nav}
     }`,
 );
+for (const event of nav.event) {
+    event.slug.current = trimSlug(event.slug.current);
+}
 
 const isHome = Astro.url.pathname === "/";
 ---

@@ -1,4 +1,5 @@
 import { sanityClient } from "sanity:client";
+import { trimSlug } from "@/lib/utils";
 
 export type SanityPage = {
     _id: string;
@@ -38,25 +39,35 @@ export interface FooterSection {
     children: FooterLink[];
 }
 
-export const cleanId = (id: string): string => id.replace(/^drafts\./, "");
-
 export async function fetchRawPages(): Promise<SanityPage[]> {
+    // A partnersBlock only stores a reference to an event; load that event's sponsors.
+    const partnersBlock = `_type == "partnersBlock" => {
+        ...,
+        eventRef->{
+            name,
+            sponsors[]{
+                _key,
+                tier,
+                sponsor->{
+                    name,
+                    logo
+                }
+            }
+        }
+    }`;
+
     const rawPages = await sanityClient.fetch<SanityPage[]>(`
         *[_type == "page"]{
             ...,
             content[]{
                 ...,
-                _type == "partnersBlock" => {
-                    ...,
-                    eventRef->{
-                        name,
-                        sponsors[]{
-                            _key,
-                            tier,
-                            sponsor->{
-                                name,
-                                logo
-                            }
+                ${partnersBlock},
+                _type == "columnLayout" => {
+                    columns[]{
+                        ...,
+                        content[]{
+                            ...,
+                            ${partnersBlock}
                         }
                     }
                 }
@@ -67,74 +78,41 @@ export async function fetchRawPages(): Promise<SanityPage[]> {
 }
 
 export function buildPageMap(pages: SanityPage[]): Map<string, SanityPage> {
-    const pageMap = new Map<string, SanityPage>();
-    pages.forEach((page) => {
-        if (page._id) {
-            pageMap.set(cleanId(page._id), page);
-            pageMap.set(page._id, page);
-        }
-    });
-    return pageMap;
+    return new Map(pages.map((page) => [page._id, page]));
 }
 
-export function getPagePathSegments(
-    page: SanityPage,
-    pageMap: Map<string, SanityPage>
-): string[] {
-    const segments: string[] = [];
-    let currentId: string | undefined = page._id;
-    const visited = new Set<string>();
-
-    while (typeof currentId === "string" && currentId.length > 0) {
-        const idToClean: string = currentId;
-        const cleanCurrentId: string = cleanId(idToClean);
-        if (visited.has(cleanCurrentId)) {
-            console.warn(
-                `Circular reference detected in page parent hierarchy for page ID: ${currentId}`
-            );
-            break;
-        }
-        visited.add(cleanCurrentId);
-
-        const currentPage: SanityPage | undefined =
-            pageMap.get(cleanCurrentId) || pageMap.get(idToClean);
-        if (!currentPage) break;
-
-        const rawSlug = currentPage.slug?.current;
-        const cleanSlug = rawSlug ? rawSlug.replace(/^\/|\/$/g, "") : "";
-        if (cleanSlug) {
-            segments.unshift(cleanSlug);
-        }
-
-        currentId = currentPage.parent?._ref;
-    }
-
-    return segments;
-}
-
+// The page and all its ancestors, outermost first.
 export function getPageHierarchyChain(
     page: SanityPage,
     pageMap: Map<string, SanityPage>
 ): SanityPage[] {
     const chain: SanityPage[] = [];
-    let currId: string | undefined = page._id;
     const visited = new Set<string>();
+    let current: SanityPage | undefined = page;
 
-    while (typeof currId === "string" && currId.length > 0) {
-        const idToClean: string = currId;
-        const cleanCurrId: string = cleanId(idToClean);
-        if (visited.has(cleanCurrId)) break;
-        visited.add(cleanCurrId);
+    while (current) {
+        if (visited.has(current._id)) {
+            console.warn(
+                `Circular reference detected in page parent hierarchy for page ID: ${current._id}`
+            );
+            break;
+        }
+        visited.add(current._id);
+        chain.unshift(current);
 
-        const currPage: SanityPage | undefined =
-            pageMap.get(cleanCurrId) || pageMap.get(idToClean);
-        if (!currPage) break;
-
-        chain.unshift(currPage);
-        currId = currPage.parent?._ref;
+        const parentId: string | undefined = current.parent?._ref;
+        current = parentId ? pageMap.get(parentId) : undefined;
     }
 
     return chain;
+}
+
+// URL path without a leading slash; "" is the home page.
+function getPathFromChain(chain: SanityPage[]): string {
+    return chain
+        .map((page) => trimSlug(page.slug?.current ?? ""))
+        .filter(Boolean)
+        .join("/");
 }
 
 export function computePagePathsAndHierarchy(rawPages: SanityPage[]) {
@@ -143,16 +121,19 @@ export function computePagePathsAndHierarchy(rawPages: SanityPage[]) {
     const pageHierarchy = new Map<string, SanityPage[]>();
 
     rawPages.forEach((page) => {
-        const segments = getPagePathSegments(page, pageMap);
-        const fullPath = segments.join("/");
-        pagePaths.set(page._id, fullPath);
-
         const chain = getPageHierarchyChain(page, pageMap);
         pageHierarchy.set(page._id, chain);
+        pagePaths.set(page._id, getPathFromChain(chain));
     });
 
     return { pageMap, pagePaths, pageHierarchy };
 }
+
+const toUrl = (page: SanityPage, pagePaths: Map<string, string>): string =>
+    `/${pagePaths.get(page._id) ?? ""}`;
+
+const getDirectChildren = (page: SanityPage, rawPages: SanityPage[]) =>
+    rawPages.filter((child) => child.parent?._ref === page._id);
 
 export function getBreadcrumbsForPage(
     page: SanityPage,
@@ -162,10 +143,9 @@ export function getBreadcrumbsForPage(
     const chain = pageHierarchy.get(page._id) || [page];
     return chain.map((chainItem, index) => {
         const isLast = index === chain.length - 1;
-        const itemPath = pagePaths.get(chainItem._id) || "";
         return {
             name: chainItem.title,
-            link: isLast ? "" : itemPath ? `/${itemPath}` : "/",
+            link: isLast ? "" : toUrl(chainItem, pagePaths),
         };
     });
 }
@@ -177,77 +157,40 @@ export function getChildPagesForPage(
 ): ChildPageSummary[] {
     if (!page.showList) return [];
 
-    const cleanPageId = cleanId(page._id);
-    return rawPages
-        .filter((child) => {
-            const childParentRef = child.parent?._ref;
-            if (!childParentRef) return false;
-            const cleanChildParentRef = cleanId(childParentRef);
-            return (
-                cleanChildParentRef === cleanPageId || childParentRef === page._id
-            );
-        })
-        .map((child) => {
-            const childPath = pagePaths.get(child._id) || "";
-            return {
-                title: child.title,
-                desc: child.desc,
-                slug: {
-                    current: childPath ? `/${childPath}` : "/",
-                },
-            };
-        });
+    return getDirectChildren(page, rawPages).map((child) => ({
+        title: child.title,
+        desc: child.desc,
+        slug: { current: toUrl(child, pagePaths) },
+    }));
 }
 
 export function buildFooterPageLinks(
     rawPages: SanityPage[],
     events: { name: string; slug: { current: string } }[]
 ) {
-    const pageMap = buildPageMap(rawPages);
-    const getPagePath = (page: SanityPage): string => {
-        const segments = getPagePathSegments(page, pageMap);
-        return segments.length > 0 ? `/${segments.join("/")}` : "/";
-    };
-
-    const parentIdSet = new Set<string>();
-    rawPages.forEach((page) => {
-        if (page.parent?._ref) {
-            parentIdSet.add(cleanId(page.parent._ref));
-        }
-    });
+    const { pagePaths } = computePagePathsAndHierarchy(rawPages);
 
     const standaloneLinks: FooterLink[] = [];
     const sections: FooterSection[] = [];
-    const getFooterTitle = (page: SanityPage, url: string): string =>
-        url === "/" ? "Home" : page.title;
 
     const topLevelPages = rawPages.filter((page) => !page.parent?._ref);
 
     topLevelPages.forEach((page) => {
-        const cId = cleanId(page._id);
-        const pageUrl = getPagePath(page);
-        const pageTitle = getFooterTitle(page, pageUrl);
+        const url = toUrl(page, pagePaths);
+        const title = url === "/" ? "Home" : page.title;
+        const children = getDirectChildren(page, rawPages);
 
-        if (parentIdSet.has(cId)) {
-            const directChildren = rawPages.filter((child) => {
-                return child.parent?._ref && cleanId(child.parent._ref) === cId;
-            });
-
-            const childLinks: FooterLink[] = directChildren.map((child) => ({
-                title: child.title,
-                url: getPagePath(child),
-            }));
-
+        if (children.length > 0) {
             sections.push({
-                title: pageTitle,
-                url: pageUrl,
-                children: childLinks,
+                title,
+                url,
+                children: children.map((child) => ({
+                    title: child.title,
+                    url: toUrl(child, pagePaths),
+                })),
             });
         } else {
-            standaloneLinks.push({
-                title: pageTitle,
-                url: pageUrl,
-            });
+            standaloneLinks.push({ title, url });
         }
     });
 
@@ -256,7 +199,7 @@ export function buildFooterPageLinks(
         url: "/events",
         children: (events || []).map((event) => ({
             title: event.name,
-            url: `/events/${event.slug.current}`,
+            url: `/events/${trimSlug(event.slug.current)}`,
         })),
     });
 

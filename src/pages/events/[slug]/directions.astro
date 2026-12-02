@@ -1,35 +1,14 @@
 ---
 import Layout from "src/layout.astro";
-import UniversalDirections, { type Day } from "@/components/eventpage/UniversalDirections";
-import { sanityClient } from "sanity:client";
-
-type EventDirectionsPage = {
-    name: string;
-    slug: { current: string };
-    directions?: Day[];
-};
+import UniversalDirections from "@/components/eventpage/UniversalDirections";
+import { getEventPaths, type EventPage } from "@/lib/events";
 
 interface Props {
-    pageData: EventDirectionsPage;
+    pageData: EventPage;
 }
 
 export async function getStaticPaths() {
-    const pages = await sanityClient.fetch<EventDirectionsPage[]>(
-        `*[_type == 'event' && defined(slug.current)]{directions, slug, name}`
-    );
-
-    return pages.map((page) => {
-        const cleanSlug = page.slug.current.replace(/^\/|\/$/g, "");
-
-        return {
-            params: {
-                slug: cleanSlug
-            },
-            props: {
-                pageData: page
-            }
-        };
-    });
+    return getEventPaths();
 }
 
 const { pageData } = Astro.props;
