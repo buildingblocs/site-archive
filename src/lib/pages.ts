@@ -1,11 +1,13 @@
 import { sanityClient } from "sanity:client";
-import { trimSlug } from "@/lib/utils";
+import { cached, trimSlug } from "@/lib/utils";
 
 export type SanityPage = {
     _id: string;
     title: string;
     desc?: string;
     showList?: boolean;
+    docsMode?: boolean;
+    sidebarOrder?: number;
     parent?: {
         _ref?: string;
     };
@@ -40,7 +42,8 @@ export interface FooterSection {
     children: FooterLink[];
 }
 
-export async function fetchRawPages(): Promise<SanityPage[]> {
+// Full pages, with content. Only the page routes need this.
+export const fetchRawPages = cached(async (): Promise<SanityPage[]> => {
     // A partnersBlock only stores a reference to an event; load that event's sponsors.
     const partnersBlock = `_type == "partnersBlock" => {
         ...,
@@ -79,7 +82,7 @@ export async function fetchRawPages(): Promise<SanityPage[]> {
         }
     `);
     return rawPages || [];
-}
+});
 
 export function buildPageMap(pages: SanityPage[]): Map<string, SanityPage> {
     return new Map(pages.map((page) => [page._id, page]));
@@ -136,8 +139,12 @@ export function computePagePathsAndHierarchy(rawPages: SanityPage[]) {
 const toUrl = (page: SanityPage, pagePaths: Map<string, string>): string =>
     `/${pagePaths.get(page._id) ?? ""}`;
 
+// Pages with a "Sidebar order" come first, in that order; the rest keep their usual order.
+const byOrder = (a: SanityPage, b: SanityPage) =>
+    (a.sidebarOrder ?? Infinity) - (b.sidebarOrder ?? Infinity) || 0;
+
 const getDirectChildren = (page: SanityPage, rawPages: SanityPage[]) =>
-    rawPages.filter((child) => child.parent?._ref === page._id);
+    rawPages.filter((child) => child.parent?._ref === page._id).sort(byOrder);
 
 export function getBreadcrumbsForPage(
     page: SanityPage,
@@ -220,4 +227,52 @@ export function buildFooterPageLinks(
     }
 
     return { standaloneLinks: finalStandaloneLinks, sections };
+}
+
+export interface DocsNode {
+    title: string;
+    url: string;
+    children: DocsNode[];
+}
+
+export interface DocsSection {
+    // the top of the section, which has "Documentation section" ticked
+    root: DocsNode;
+    // every page in reading order (root first), for Previous / Next
+    flat: Array<{ title: string; url: string }>;
+}
+
+// The documentation section a page belongs to: the closest page above it (or itself)
+// that has "Documentation section" ticked. null for ordinary pages.
+export function getDocsSection(
+    page: SanityPage,
+    pageHierarchy: Map<string, SanityPage[]>,
+    rawPages: SanityPage[],
+    pagePaths: Map<string, string>
+): DocsSection | null {
+    const chain = pageHierarchy.get(page._id) ?? [page];
+    const rootPage = [...chain].reverse().find((p) => p.docsMode);
+    if (!rootPage) return null;
+
+    const visited = new Set<string>();
+    const build = (current: SanityPage): DocsNode => {
+        visited.add(current._id);
+        return {
+            title: current.title,
+            url: toUrl(current, pagePaths),
+            children: getDirectChildren(current, rawPages)
+                .filter((child) => !visited.has(child._id))
+                .map(build),
+        };
+    };
+
+    const root = build(rootPage);
+    const flat: DocsSection["flat"] = [];
+    const walk = (node: DocsNode) => {
+        flat.push({ title: node.title, url: node.url });
+        node.children.forEach(walk);
+    };
+    walk(root);
+
+    return { root, flat };
 }

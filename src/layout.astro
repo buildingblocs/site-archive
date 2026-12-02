@@ -7,29 +7,20 @@ import { ClientRouter } from "astro:transitions";
 import LoadingIndicator from "astro-loading-indicator/component";
 
 import { Font } from "astro:assets";
-import { sanityClient } from "sanity:client";
 import Gradient from "@/components/gradient.astro";
-import { trimSlug } from "@/lib/utils";
-import { EVENT_ORDER } from "@/lib/events";
+import { getSiteData } from "@/lib/site";
 import { getLinkResolver } from "@/lib/links";
 import { imageUrlFor } from "@/lib/image";
 
 const { title, showInfo, desc, breadcrumbs, image } = Astro.props;
-const nav = await sanityClient.fetch(
-    `{
-  "event": *[_type == "event" && defined(slug.current)] | ${EVENT_ORDER} {name, excerpts, status, slug},
-  "siteInfo": *[_type == "siteInfo"][0]{nav},
-  "defaultShareImage": *[_type == "siteInfo"][0].defaultShareImage
-    }`,
-);
-for (const event of nav.event) {
-    event.slug.current = trimSlug(event.slug.current);
-}
+const site = await getSiteData();
+const nav = { event: site.events, siteInfo: site.siteInfo ? { nav: site.siteInfo.nav } : null };
+const defaultShareImage = site.siteInfo?.defaultShareImage;
 
 const featuredLink = (await getLinkResolver())(nav.siteInfo?.nav?.featured);
 
 // Link previews need an absolute JPG/PNG, not the WebP the site normally serves.
-const shareImage = image?.asset ? image : nav.defaultShareImage?.asset ? nav.defaultShareImage : undefined;
+const shareImage = image?.asset ? image : defaultShareImage?.asset ? defaultShareImage : undefined;
 const shareImageUrl = shareImage
     ? imageUrlFor(shareImage, false, { width: 1200, height: 630, fit: "crop", format: "jpg" })
     : undefined;

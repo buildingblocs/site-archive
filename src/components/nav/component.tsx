@@ -168,6 +168,7 @@ export default function Nav({
 
     return (
         <div
+            data-site-nav
             className={cn(
                 "top-0 inset-x-0 z-20 mb-4 pointer-events-none",
                 pathname === "/" ? "fixed" : "sticky",

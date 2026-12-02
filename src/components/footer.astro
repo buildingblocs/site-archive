@@ -1,24 +1,18 @@
 ---
 import logo from "../img/colour_sidetext_dark.svg";
-import { sanityClient } from "sanity:client";
 import ImageAstroComponent from "./sanity/Image.astro";
 import { Image } from "astro:assets";
-import type { SiteInfo } from "@/sanity.types.ts";
-import { EVENT_ORDER } from "@/lib/events";
-import { buildFooterPageLinks, type SanityPage } from "@/lib/pages";
+import { buildFooterPageLinks } from "@/lib/pages";
+import { getSiteData } from "@/lib/site";
 
-const { social, rawPages, events } = await sanityClient.fetch<{
-    social: NonNullable<SiteInfo["footer"]>["social"];
-    rawPages: SanityPage[];
-    events: { name: string; slug: { current: string } }[];
-}>(`{
-    "social": *[_type == "siteInfo"][0].footer.social,
-    "rawPages": *[_type == "page"],
-    "events": *[_type == "event" && defined(slug.current) && defined(name)] | ${EVENT_ORDER} {name, slug}
-}`);
+const { pages, events, siteInfo } = await getSiteData();
+const social = siteInfo?.social;
 
 const { standaloneLinks: finalStandaloneLinks, sections } =
-    buildFooterPageLinks(rawPages || [], events || []);
+    buildFooterPageLinks(
+        pages,
+        events.filter((event) => event.name) as { name: string; slug: { current: string } }[],
+    );
 ---
 
 <footer class="max-w-6xl mx-auto mb-8 px-5 mt-20">

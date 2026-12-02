@@ -1,6 +1,6 @@
-import { sanityClient } from "sanity:client";
-import { computePagePathsAndHierarchy, type SanityPage } from "@/lib/pages";
-import { trimSlug } from "@/lib/utils";
+import { computePagePathsAndHierarchy } from "@/lib/pages";
+import { getSiteData } from "@/lib/site";
+import { cached } from "@/lib/utils";
 
 // What a link looks like in the CMS. `href` (rich text) and `link` (buttons, image
 // covers) are the older single-URL fields, still honoured for content not yet re-linked.
@@ -17,25 +17,17 @@ export type ResolvedLink = { href: string; external: boolean };
 const SITE_HOST = new URL(import.meta.env.SITE ?? "https://buildingblocs.sg").hostname;
 
 // document id -> URL, for every page and event
-let targets: Promise<Map<string, string>> | undefined;
-function getTargets() {
-    targets ??= sanityClient
-        .fetch<Array<SanityPage & { _type: string }>>(
-            `*[_type in ["page", "event"]]{ _id, _type, title, slug, parent }`,
-        )
-        .then((docs) => {
-            const map = new Map<string, string>();
-            const pages = docs.filter((d) => d._type === "page");
-            const { pagePaths } = computePagePathsAndHierarchy(pages);
-            pagePaths.forEach((path, id) => map.set(id, `/${path}`));
-            for (const event of docs.filter((d) => d._type === "event")) {
-                const slug = trimSlug(event.slug?.current ?? "");
-                if (slug) map.set(event._id, `/events/${slug}`);
-            }
-            return map;
-        });
-    return targets;
-}
+const getTargets = cached(async () => {
+    const { pages, events } = await getSiteData();
+    const map = new Map<string, string>();
+
+    const { pagePaths } = computePagePathsAndHierarchy(pages);
+    pagePaths.forEach((path, id) => map.set(id, `/${path}`));
+    for (const event of events) {
+        if (event.slug.current) map.set(event._id, `/events/${event.slug.current}`);
+    }
+    return map;
+});
 
 export function isExternalUrl(href: string): boolean {
     if (/^(mailto|tel):/i.test(href)) return true;

@@ -2,7 +2,7 @@ import { sanityClient } from "sanity:client";
 import type { SanityImageSource } from "@sanity/image-url";
 import type { Event } from "@/sanity.types";
 import type { Day } from "@/components/eventpage/UniversalDirections";
-import { trimSlug } from "@/lib/utils";
+import { cached, trimSlug } from "@/lib/utils";
 
 // Newest event first. Events saved before they had a date fall back to when they were created.
 export const EVENT_ORDER = "order(startDate desc, _createdAt desc)";
@@ -70,7 +70,7 @@ export type EventPage = Omit<
 };
 
 // Every event that has a URL, with slug.current already trimmed.
-export async function getEvents(): Promise<EventPage[]> {
+export const getEvents = cached(async (): Promise<EventPage[]> => {
     const events = await sanityClient.fetch<EventPage[]>(
         `*[_type == "event" && defined(slug.current)] | ${EVENT_ORDER} {
             ...,
@@ -96,7 +96,7 @@ export async function getEvents(): Promise<EventPage[]> {
         ...event,
         slug: { ...event.slug, current: trimSlug(event.slug.current) },
     }));
-}
+});
 
 // Shared by every route under /events/[slug].
 export async function getEventPaths() {
@@ -109,14 +109,9 @@ export async function getEventPaths() {
 }
 
 // Every sponsor that has appeared at any event, once each.
-let allSponsors: Promise<Sponsor[]> | undefined;
-export function getAllSponsors(): Promise<Sponsor[]> {
-    allSponsors ??= sanityClient
-        .fetch<Array<Sponsor | null>>(
-            `(*[_type == "event"] | ${EVENT_ORDER}).sponsors[].sponsor->{ _id, name, logo, link, description }`,
-        )
-        .then((list) => [
-            ...new Map((list ?? []).flatMap((s) => (s?._id ? [[s._id, s] as const] : []))).values(),
-        ]);
-    return allSponsors;
-}
+export const getAllSponsors = cached(async (): Promise<Sponsor[]> => {
+    const list = await sanityClient.fetch<Array<Sponsor | null>>(
+        `(*[_type == "event"] | ${EVENT_ORDER}).sponsors[].sponsor->{ _id, name, logo, link, description }`,
+    );
+    return [...new Map((list ?? []).flatMap((s) => (s?._id ? [[s._id, s] as const] : []))).values()];
+});
