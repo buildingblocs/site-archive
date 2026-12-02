@@ -10,12 +10,13 @@ import { Font } from "astro:assets";
 import { sanityClient } from "sanity:client";
 import Gradient from "@/components/gradient.astro";
 import { trimSlug } from "@/lib/utils";
+import { EVENT_ORDER } from "@/lib/events";
 import { getLinkResolver } from "@/lib/links";
 
 const { title, showInfo, desc, breadcrumbs } = Astro.props;
 const nav = await sanityClient.fetch(
     `{
-  "event": *[_type == "event" && defined(slug.current)]{name, excerpts, status, slug},
+  "event": *[_type == "event" && defined(slug.current)] | ${EVENT_ORDER} {name, excerpts, status, slug},
   "siteInfo": *[_type == "siteInfo"][0]{nav}
     }`,
 );

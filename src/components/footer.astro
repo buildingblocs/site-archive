@@ -4,6 +4,7 @@ import { sanityClient } from "sanity:client";
 import ImageAstroComponent from "./sanity/Image.astro";
 import { Image } from "astro:assets";
 import type { SiteInfo } from "@/sanity.types.ts";
+import { EVENT_ORDER } from "@/lib/events";
 import { buildFooterPageLinks, type SanityPage } from "@/lib/pages";
 
 const { social, rawPages, events } = await sanityClient.fetch<{
@@ -13,7 +14,7 @@ const { social, rawPages, events } = await sanityClient.fetch<{
 }>(`{
     "social": *[_type == "siteInfo"][0].footer.social,
     "rawPages": *[_type == "page"],
-    "events": *[_type == "event" && defined(slug.current) && defined(name)]{name, slug}
+    "events": *[_type == "event" && defined(slug.current) && defined(name)] | ${EVENT_ORDER} {name, slug}
 }`);
 
 const { standaloneLinks: finalStandaloneLinks, sections } =
