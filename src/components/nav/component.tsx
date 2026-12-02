@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet.tsx";
 import { Separator } from "@/components/ui/separator.tsx";
 import {
+    ExternalLinkIcon,
     HamburgerMenuIcon,
     ArrowRightIcon,
     InfoCircledIcon,
@@ -11,12 +12,13 @@ import {
 import { cn } from "@/lib/utils.ts";
 import NavDropdown from "@/components/nav/dropdown.tsx";
 import NavDropdownLink from "@/components/nav/dropdownLink.tsx";
-import type { About, Event, SiteInfo } from "@/sanity.types";
+import type { Event, SiteInfo } from "@/sanity.types";
 
 export type NavQuery = {
     event: Array<Pick<Event, "name" | "excerpts" | "status" | "slug">>;
-    about: Array<Pick<About, "name" | "slug">>;
     siteInfo: Pick<SiteInfo, "nav"> | null;
+    // where the featured pill goes (already worked out from the CMS link), or null
+    featuredLink: { href: string; external: boolean } | null;
 };
 
 export default function Nav({
@@ -104,14 +106,6 @@ export default function Nav({
                 </a>
 
                 <NavDropdown name="About Us" link="/about-us">
-                    {/*{data.about.map((page) => (
-                        <NavDropdownLink
-                            link={page.slug?.current || ""}
-                            parent="about-us"
-                            name={page.name || ""}
-                            desc=""
-                        />
-                    ))}*/}
                     <NavDropdownLink
                         link="/about-us/archive"
                         parent="about-us"
@@ -247,10 +241,10 @@ export default function Nav({
                 </div>
 
                 {/* second nav pill */}
-                {data?.siteInfo?.nav?.featured?.showFeatured && (
+                {data?.siteInfo?.nav?.featured?.showFeatured && data.featuredLink && (
                     <a
                         className="pointer-events-auto h-15 flex min-w-0 max-w-[50vw]"
-                        href={data.siteInfo.nav.featured.externalLink}
+                        href={data.featuredLink.href}
                     >
                         <div className="px-4 pr-2 rounded-full mt-4 bg-slate-900/50 hover:bg-slate-800/50 transition backdrop-filter backdrop-blur-[2px] button flex items-center gap-x-3 text-md font-bold min-w-0 w-full">
                             <p className="lg:block hidden">
@@ -260,7 +254,11 @@ export default function Nav({
                                 {data.siteInfo.nav.featured.smallMessage}
                             </p>
                             <div className="bg-[#FF9900] rounded-full p-1 px-1.5 transition flex gap-x-2 items-center text-black shrink-0">
-                                <ArrowRightIcon className="w-4 h-5" />
+                                {data.featuredLink.external ? (
+                                    <ExternalLinkIcon className="w-4 h-5" />
+                                ) : (
+                                    <ArrowRightIcon className="w-4 h-5" />
+                                )}
                             </div>
                         </div>
                     </a>

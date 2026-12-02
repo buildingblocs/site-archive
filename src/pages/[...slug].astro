@@ -4,7 +4,7 @@ import Embla from "../components/index/embla.astro";
 import MainDirectory from "@/components/directory/main.astro";
 import { PortableText } from "astro-portabletext";
 import ColumnLayout from "@/components/sanity/columnLayout.astro";
-import { sharedBlocks } from "@/components/sanity/blocks";
+import { sharedBlocks, sharedMarks } from "@/components/sanity/blocks";
 import SanityImage from "@/components/sanity/Image.astro";
 import {
     fetchRawPages,
@@ -58,6 +58,7 @@ const components = {
         ...sharedBlocks,
         columnLayout: ColumnLayout,
     },
+    mark: sharedMarks,
 };
 
 const formattedTitle = pageData.title

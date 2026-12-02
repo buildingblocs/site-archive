@@ -1,10 +1,10 @@
 ---
 import { PortableText } from "astro-portabletext";
-import { sharedBlocks } from "@/components/sanity/blocks";
-import type { About } from "@/sanity.types.ts";
+import { sharedBlocks, sharedMarks } from "@/components/sanity/blocks";
+import type { Page } from "@/sanity.types.ts";
 
 type ColumnLayoutBlock = Extract<
-    NonNullable<About["content"]>[number],
+    NonNullable<Page["content"]>[number],
     { _type: "columnLayout" }
 >;
 
@@ -14,7 +14,7 @@ interface Props {
 
 const { node } = Astro.props;
 
-const components = { type: sharedBlocks };
+const components = { type: sharedBlocks, mark: sharedMarks };
 
 // Studio allows 2 to 4 columns
 const gridColumns: Record<number, string> = {

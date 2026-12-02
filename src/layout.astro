@@ -10,18 +10,20 @@ import { Font } from "astro:assets";
 import { sanityClient } from "sanity:client";
 import Gradient from "@/components/gradient.astro";
 import { trimSlug } from "@/lib/utils";
+import { getLinkResolver } from "@/lib/links";
 
 const { title, showInfo, desc, breadcrumbs } = Astro.props;
 const nav = await sanityClient.fetch(
     `{
   "event": *[_type == "event" && defined(slug.current)]{name, excerpts, status, slug},
-  "about": *[_type == "about" && name != "About Us" && slug.current != "/" && defined(slug.current)]{name, slug},
   "siteInfo": *[_type == "siteInfo"][0]{nav}
     }`,
 );
 for (const event of nav.event) {
     event.slug.current = trimSlug(event.slug.current);
 }
+
+const featuredLink = (await getLinkResolver())(nav.siteInfo?.nav?.featured);
 
 const isHome = Astro.url.pathname === "/";
 ---
@@ -44,7 +46,7 @@ const isHome = Astro.url.pathname === "/";
     <body class:list={["bg-slate-950"]}>
         <Nav
             client:load
-            data={nav}
+            data={{ ...nav, featuredLink }}
             initialPathname={Astro.url.pathname}
             transition:persist
         />
