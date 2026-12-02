@@ -49,8 +49,11 @@ export async function fetchRawPages(): Promise<SanityPage[]> {
                 _key,
                 tier,
                 sponsor->{
+                    _id,
                     name,
-                    logo
+                    logo,
+                    link,
+                    description
                 }
             }
         }

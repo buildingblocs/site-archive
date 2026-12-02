@@ -9,10 +9,15 @@ export const SPONSOR_TIERS = ["Gold", "Silver", "Bronze"] as const;
 export type EventSponsor = {
     _key: string;
     tier?: (typeof SPONSOR_TIERS)[number];
-    sponsor: {
-        name: string;
-        logo?: { asset?: SanityImageSource };
-    } | null;
+    sponsor: Sponsor | null;
+};
+
+export type Sponsor = {
+    _id?: string;
+    name: string;
+    logo?: { asset?: SanityImageSource };
+    link?: string;
+    description?: string;
 };
 
 // Editors can publish with most of these missing, hence the optional fields.
@@ -98,4 +103,17 @@ export async function getEventPaths() {
         params: { slug: event.slug.current },
         props: { pageData: event },
     }));
+}
+
+// Every sponsor that has appeared at any event, once each.
+let allSponsors: Promise<Sponsor[]> | undefined;
+export function getAllSponsors(): Promise<Sponsor[]> {
+    allSponsors ??= sanityClient
+        .fetch<Array<Sponsor | null>>(
+            `*[_type == "event"].sponsors[].sponsor->{ _id, name, logo, link, description }`,
+        )
+        .then((list) => [
+            ...new Map((list ?? []).flatMap((s) => (s?._id ? [[s._id, s] as const] : []))).values(),
+        ]);
+    return allSponsors;
 }
