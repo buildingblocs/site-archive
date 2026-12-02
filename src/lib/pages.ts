@@ -14,6 +14,7 @@ export type SanityPage = {
     };
     useImageHero?: boolean;
     imageHero?: Array<any>;
+    shareImage?: any;
     content?: any;
 };
 
